@@ -44,10 +44,12 @@ from cs329z_hw1.tokenizer import tokenize
 from cs329z_hw1.pipelines.priority import (
     classify_priority
 )
+from .agent.registry import ToolRegistry
 
 from .pipelines.digest import daily_digest
 from .pipelines.bm25 import build_index, search
 from .pipelines.email_qa import answer_question
+
 # ======================================================================
 # Part 1: LLM pipelines
 # ======================================================================
@@ -180,7 +182,7 @@ def run_tool_registry(tools: list[ToolSpec]) -> Any:
       ``fn(**args)``: status "ok", ``content == str(return value)``.
     * The registry keeps working after any of these outcomes.
     """
-    raise NotImplementedError
+    return ToolRegistry(tools)
 
 
 def run_render_tools(schemas: list[dict]) -> str:
