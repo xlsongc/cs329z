@@ -17,6 +17,9 @@ def _skip_whitespace(text: str, pos: int) -> int:
         pos += 1
     return pos
 
+def _error(text: str, message: str) -> ParsedResponse:
+    return ParsedResponse(text=text.strip(), tool_call=None, error=message)
+
 
 def render_tools(schemas: list[dict]) -> str:
 # Text for the system prompt that describes the tools in registry.schemas() and how to call them.
@@ -34,19 +37,26 @@ def parse_response(text: str) -> ParsedResponse:
     decoder = json.JSONDecoder()
     try:
         obj, end = decoder.raw_decode(text, pos)
-    except json.JSONDecodeError:
-        return ParsedResponse(text=text.strip(), tool_call=None, error="invalid JSON")
-    left_text = text[end:].strip()
-    sec_tag = left_text.find(OPEN_TAG)
-    if sec_tag != -1:
-        return ParsedResponse(text=left_text, tool_call=None, error="multiple calls")
+    except (json.JSONDecodeError, RecursionError):
+        message = "The JSON format is invalid or the recursive structure is too deep"
+        return _error(text=text, message=message)
+    pos = _skip_whitespace(text, end)
+    if not text.startswith(CLOSE_TAG, pos):
+        message = "The <tool_call> tag is missing its closing tag </tool_call>"
+        return _error(text=text, message=message)
+    after = pos + len(CLOSE_TAG)
+    if text.find(OPEN_TAG, after) != -1:
+        message = "Your reply has more than one <tool_call>. Make exactly one tool call per reply."
+        return _error(text=text, message=message)
     if not isinstance(obj, dict) or not isinstance(obj.get("name"), str) or not isinstance(obj.get("args"), dict):
-        return ParsedResponse(text=text[:i].strip(), tool_call=None, error="invalid tool call")
-    return ParsedResponse(text=text[:i].strip(), tool_call=ToolCall(name=obj["name"], args=obj["args"]), error=None)
+        message = 'The tool call is invalid: write {"name": "<tool name>", "args": {...}} between tag <tool_call> and </tool_call>. With args as a JSON object.'
+        return _error(text=text, message=message)
+    text_without_call = text[:i] + text[after:]
+    return ParsedResponse(text=text_without_call.strip(), tool_call=ToolCall(name=obj["name"], args=obj["args"]), error=None)
 
 
 
-def format_tool_call(text: str, call:ToolCall) -> str:
+def format_tool_call(text: str, call: ToolCall) -> str:
     # Writes a reply containing text and call in your format. Parsing it must give back the same name and args, with their JSON types.
     payload = json.dumps({"name": call.name, "args": call.args})
     block = f"{OPEN_TAG}{payload}{CLOSE_TAG}"
