@@ -3,7 +3,7 @@ from __future__ import annotations
 import json
 
 
-from cs329z_hw1.types import ParsedResponse, ToolCall
+from cs329z_hw1.types import ParsedResponse, ToolCall, ToolResult
 
 
 OPEN_TAG = "<tool_call>"
@@ -86,3 +86,8 @@ def format_tool_call(text: str, call: ToolCall) -> str:
     if not text:
         return block
     return f"{text}\n\n{block}"
+
+def format_tool_result(name: str, result: ToolResult) -> str:
+    "Writes the message that shows the model a tool's result"
+
+    return f"<tool_result name={name} status={result.status}>\n{result.content}\n</tool_result>"
