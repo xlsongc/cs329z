@@ -45,6 +45,7 @@ from cs329z_hw1.pipelines.priority import (
     classify_priority
 )
 from .agent.registry import ToolRegistry
+from .agent.protocol import (format_tool_call, render_tools, parse_response)
 
 from .pipelines.digest import daily_digest
 from .pipelines.bm25 import build_index, search
@@ -194,7 +195,7 @@ def run_render_tools(schemas: list[dict]) -> str:
     this text, the model must write a correct call for at least 18 of the 20
     requests in tests/fixtures/agent_protocol_requests.json.
     """
-    raise NotImplementedError
+    return render_tools(schemas)
 
 
 def run_parse_response(text: str) -> ParsedResponse:
@@ -214,7 +215,7 @@ def run_parse_response(text: str) -> ParsedResponse:
       is exactly the original call, never a different one. If the cut is
       inside the arguments, ``tool_call`` is None and ``error`` is set.
     """
-    raise NotImplementedError
+    return parse_response(text)
 
 
 def run_format_tool_call(text: str, call: ToolCall) -> str:
@@ -233,7 +234,7 @@ def run_format_tool_call(text: str, call: ToolCall) -> str:
       complete call in your own format.
     * ``call`` is not modified.
     """
-    raise NotImplementedError
+    return format_tool_call(text, call)
 
 
 def run_agent_session(

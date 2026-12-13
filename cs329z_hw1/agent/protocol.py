@@ -9,6 +9,15 @@ from cs329z_hw1.types import ParsedResponse, ToolCall
 OPEN_TAG = "<tool_call>"
 CLOSE_TAG = "</tool_call>"
 
+_RULES = r"""Rules:
+- Write a JSON object with the tool's name and its arguments, and put it between the tags <tool_call> and </tool_call>. 
+- You can onlt call one tool per reply. The arguments must be valid according to the tool's JSON schema. 
+- For numbers use JSON numbers, not strings. For example, use 3.14, not "3.14". 
+- For booleans, use true or false, not "true" or "false". for " in strings, use \", not ". 
+- Use new lines using \n, and use \\ for \.
+- When you don't need to call a tool, write your reply without any <tool_call> tags.
+"""
+
 
 
 def _skip_whitespace(text: str, pos: int) -> int:
@@ -23,7 +32,20 @@ def _error(text: str, message: str) -> ParsedResponse:
 
 def render_tools(schemas: list[dict]) -> str:
 # Text for the system prompt that describes the tools in registry.schemas() and how to call them.
-    return
+    tool_lines = []
+    for schema in schemas:
+        tool_lines.append(json.dumps(schema))
+    tools_text = "\n".join(tool_lines)
+
+    example = format_tool_call("", ToolCall(name="add", args={"a": 3, "b": 4.5}))
+
+    return f"""The following tools are available. Each tool has a name, a descriiption, and a JSON schema for its arguments. 
+{tools_text}
+The following is an example of how to call a tool.
+{example}
+In order to call a tool, Follow these rules:
+{_RULES}
+"""
 
 
 def parse_response(text: str) -> ParsedResponse:
