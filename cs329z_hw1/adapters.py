@@ -47,6 +47,7 @@ from cs329z_hw1.pipelines.priority import (
 from .agent.registry import ToolRegistry
 from .agent.protocol import (format_tool_call, render_tools, parse_response)
 
+from .agent.session import AgentSession
 from .pipelines.digest import daily_digest
 from .pipelines.bm25 import build_index, search
 from .pipelines.email_qa import answer_question
@@ -350,7 +351,7 @@ def run_agent_session(
     * Nothing in a tool result changes the mode, the approval policy or
       the deny rules.
     """
-    raise NotImplementedError
+    return AgentSession(lm, tools, config)
 
 
 def run_build_doc_index(docs: list[dict]) -> Any:
