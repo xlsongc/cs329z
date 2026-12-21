@@ -5,6 +5,7 @@ from cs329z_hw1.llm import OutputTruncated
 
 from ..tokens import count_message_tokens
 from .protocol import format_tool_result, parse_response, render_tools
+from .tools import build_cardinal_tools
 import copy
 
 _SYSTEM_PROMPT = """You are a helpful assistant that completes the user's request, using tools when they help.
@@ -24,6 +25,8 @@ MAX_CONSECUTIVE_MALFORMED = 3
 class AgentSession:
     def __init__(self, lm: LMCallable, tools: list[ToolSpec], config: AgentConfig):
         self._lm = lm
+        if tools is None:
+            tools = build_cardinal_tools()
         self._registry = ToolRegistry(tools)
         self._system_prompt = _SYSTEM_PROMPT + render_tools(self._registry.schemas())
         self._config = config
