@@ -27,6 +27,15 @@ class AgentSession:
         self._lm = lm
         if tools is None:
             tools = build_cardinal_tools()
+        else:
+            extra_names = []
+            if config.user is not None:
+                extra_names.append("ask_user")
+            if config.memory_dir is not None:
+                extra_names.append("remember")
+                extra_names.append("recall")
+            extras = [s for s in build_cardinal_tools() if s.name in extra_names]
+            tools = tools + extras
         self._registry = ToolRegistry(tools)
         self._system_prompt = _SYSTEM_PROMPT + render_tools(self._registry.schemas())
         self._config = config
