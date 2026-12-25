@@ -25,8 +25,9 @@ MAX_CONSECUTIVE_MALFORMED = 3
 class AgentSession:
     def __init__(self, lm: LMCallable, tools: list[ToolSpec], config: AgentConfig):
         self._lm = lm
+        aux_lm = config.aux_lm if config.aux_lm is not None else lm
         if tools is None:
-            tools = build_cardinal_tools()
+            tools = build_cardinal_tools(aux_lm)
         else:
             extra_names = []
             if config.user is not None:
@@ -34,7 +35,7 @@ class AgentSession:
             if config.memory_dir is not None:
                 extra_names.append("remember")
                 extra_names.append("recall")
-            extras = [s for s in build_cardinal_tools() if s.name in extra_names]
+            extras = [s for s in build_cardinal_tools(aux_lm) if s.name in extra_names]
             tools = tools + extras
         self._registry = ToolRegistry(tools)
         self._system_prompt = _SYSTEM_PROMPT + render_tools(self._registry.schemas())
