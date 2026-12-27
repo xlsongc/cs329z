@@ -19,6 +19,7 @@ How to work:
 - Act, don't announce: if you need a tool, call it in this reply instead of saying you will.
 - If a tool returns an error, read the message and fix the call or try a different approach. Don't repeat the same failing call.
 - When you are done, write the final answer for the user in plain text, without any tool call. Base it on the tool results; if they don't contain the answer, say so instead of guessing.
+- For questions that need counting, sorting or statistics over many emails or documents, call run_terminal in this reply and compute the answer. Don't search for it and don't guess a number.
 
 """
 MAX_CONSECUTIVE_MALFORMED = 3
@@ -28,8 +29,10 @@ class AgentSession:
     def __init__(self, lm: LMCallable, tools: list[ToolSpec], config: AgentConfig):
         self._lm = lm
         aux_lm = config.aux_lm if config.aux_lm is not None else lm
+        ws = config.workspace
+        timeout = config.terminal_timeout
         if tools is None:
-            tools = build_cardinal_tools(aux_lm)
+            tools = build_cardinal_tools(aux_lm, workspace=ws, timeout=timeout)
         else:
             extra_names = []
             if config.user is not None:
@@ -37,7 +40,7 @@ class AgentSession:
             if config.memory_dir is not None:
                 extra_names.append("remember")
                 extra_names.append("recall")
-            extras = [s for s in build_cardinal_tools(aux_lm) if s.name in extra_names]
+            extras = [s for s in build_cardinal_tools(aux_lm, workspace=ws, timeout=timeout) if s.name in extra_names]
             tools = tools + extras
         self._registry = ToolRegistry(tools)
         self._system_prompt = _SYSTEM_PROMPT + render_tools(self._registry.schemas())
