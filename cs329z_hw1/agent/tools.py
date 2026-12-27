@@ -1,6 +1,7 @@
 from cs329z_hw1.cardinal import CARDINAL_TOOLS, cardinal_spec
 from cs329z_hw1.types import ToolSpec, LMCallable, SearchResult
 from cs329z_hw1.data import emails_on
+from cs329z_hw1.sandbox import ALLOWED_PROGRAMS, run_terminal as run_sandbox
 
 from ..data import email_text, load_emails, load_docs
 from ..pipelines.bm25 import build_index, search
@@ -9,10 +10,21 @@ from ..pipelines.email_qa import answer_question
 from ..pipelines.digest import daily_digest as run_digest
 from ..pipelines.docs import DocIndex, build_doc_index
 from ..pipelines.docs import search_docs as run_search_docs, read_doc as run_read_doc
-
+from pathlib import Path
 
 EMAIL_LEN = 200  # number of characters to show in email summaries
 EMAIL_TO_NUM = 3
+STDOUT_LIMIT = 8000
+STDERR_LIMIT = 800
+
+_RUN_TERMINAL_DESCRIPTION = (
+    "Run one shell command in the workspace. "
+    "Use it to count, sort or compute over many emails or docs, not to look up one fact (use search_emails or search_docs for that). "
+    "The workspace has emails.jsonl (one JSON object per line: id, thread_id, reply_to, from, to (a list), date like 2001-06-01T00:03:01Z, subject, body) and docs/ (Markdown files). "
+    f"Allowed programs: {', '.join(ALLOWED_PROGRAMS)}. "
+    "Not supported: $(...), backticks, here-documents (<<), VAR=x before a command, and programs given as a path. For Python, use python3 -c '...'. "
+    "Commands have a time limit and long output is cut, so compute the answer in the command and print only the result."
+)
 
 def _not_ready(name):
     def stub(**kwargs):
@@ -32,6 +44,13 @@ def _snippet(body: str) -> str:
     shown = text[:EMAIL_LEN]
     return f"{shown} ({len(shown)} of {len(text)} chars shown)"
 
+def _truncate(s: str, limit: int) -> str:
+    if len(s) <= limit:
+        return s
+    half = limit//2
+    hint = f"\n<truncated: {s.count('\n')} lines, {len(s)} chars in total; only the first and last {half} chars are shown. To see other lines, use sed -n or print only the result.>\n"
+    return s[:half] + hint + s[-half:]
+
 def _format_doc_result(r: dict) -> str:
     return (
         f"{r['title']}\n"
@@ -40,7 +59,7 @@ def _format_doc_result(r: dict) -> str:
         f"{r['date']}\n"
         f"{r['snippet']}"
     )
-def build_cardinal_tools(aux_lm) -> list[ToolSpec]:
+def build_cardinal_tools(aux_lm, workspace, timeout) -> list[ToolSpec]:
     index = None
     def get_index():
         nonlocal index
@@ -97,6 +116,15 @@ def build_cardinal_tools(aux_lm) -> list[ToolSpec]:
             output += f"\n\n[More below. Call read_doc with start_line={w['end_line'] + 1} to continue]"
         return output
 
+    def run_terminal(cmd: str) -> str:
+        r = run_sandbox(cmd, workspace=workspace, timeout=timeout)
+        reason = f"reason: {r.reason}" if r.reason else ""
+        text = f"stdout: {_truncate(r.stdout, limit=STDOUT_LIMIT)}\nstderr: {_truncate(r.stderr, limit=STDERR_LIMIT)}\nexit code: {r.exit_code}\n{reason} "
+        if r.exit_code != 0:
+            raise RuntimeError(text)
+        return text
+
+
 
 
 
@@ -109,6 +137,7 @@ def build_cardinal_tools(aux_lm) -> list[ToolSpec]:
     "daily_digest": (daily_digest, "Return the summary of a list emails from a specific date."),
     "search_docs": (search_docs, "Search the company documents (policies, announcements, handbook, specs) with BM25. Returns up to k results with title, doc_id, date, line and a short snippet. A later announcement may change an older policy, so compare the dates. Snippets are short: if the answer is not in the snippet, call read_doc with the result's doc_id and line."),
     "read_doc": (read_doc, "Read a section of one company document, starting at start_line. Use the doc_id and line from search_docs. If there is more, the output says which start_line to use next."),
+    "run_terminal": (run_terminal, _RUN_TERMINAL_DESCRIPTION),
     }
     specs = []
     for name in CARDINAL_TOOLS:
