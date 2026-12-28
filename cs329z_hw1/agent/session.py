@@ -20,6 +20,7 @@ How to work:
 - If a tool returns an error, read the message and fix the call or try a different approach. Don't repeat the same failing call.
 - When you are done, write the final answer for the user in plain text, without any tool call. Base it on the tool results; if they don't contain the answer, say so instead of guessing.
 - For questions that need counting, sorting or statistics over many emails or documents, call run_terminal in this reply and compute the answer. Don't search for it and don't guess a number.
+- Never end a reply with a plan. Wrong: "I'll count the emails." Right: the same sentence followed by a <tool_call> in the same reply.
 
 """
 MAX_CONSECUTIVE_MALFORMED = 3
@@ -100,6 +101,18 @@ class AgentSession:
                 if malformed_streak >= MAX_CONSECUTIVE_MALFORMED:
                     return AgentResult(
                         text=f"Error: {parsed_response.error}",
+                        status='malformed',
+                        transcript=copy.deepcopy(self.transcript)
+                    )
+                continue
+            if parsed_response.tool_call is None and not parsed_response.text:
+                feedback = "Your reply was empty. Call a tool or write the final answer."
+                self._messages.append({"role":"user", "content": f"Error: {feedback}"})
+                self.transcript.append({"type": "error", "content": feedback})
+                malformed_streak += 1
+                if malformed_streak >= MAX_CONSECUTIVE_MALFORMED:
+                    return AgentResult(
+                        text=f"Error: {feedback}",
                         status='malformed',
                         transcript=copy.deepcopy(self.transcript)
                     )

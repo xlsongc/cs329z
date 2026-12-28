@@ -1,7 +1,7 @@
 from cs329z_hw1.cardinal import CARDINAL_TOOLS, cardinal_spec
 from cs329z_hw1.types import ToolSpec, LMCallable, SearchResult
 from cs329z_hw1.data import emails_on
-from cs329z_hw1.sandbox import ALLOWED_PROGRAMS, run_terminal as run_sandbox
+from cs329z_hw1.sandbox import ALLOWED_PROGRAMS, default_workspace, run_terminal as run_sandbox
 
 from ..data import email_text, load_emails, load_docs
 from ..pipelines.bm25 import build_index, search
@@ -116,10 +116,25 @@ def build_cardinal_tools(aux_lm, workspace, timeout) -> list[ToolSpec]:
             output += f"\n\n[More below. Call read_doc with start_line={w['end_line'] + 1} to continue]"
         return output
 
+    def save_output(output: str) -> str:
+        ws = Path(workspace) if workspace is not None else default_workspace()
+        n = 1
+        while (ws / f"output_{n}.txt").exists(): #找一个没用过的编号
+            n += 1
+        name = f"output_{n}.txt"
+        (ws / name).write_text(output, encoding="utf-8")
+        return name
+
+
     def run_terminal(cmd: str) -> str:
         r = run_sandbox(cmd, workspace=workspace, timeout=timeout)
         reason = f"reason: {r.reason}" if r.reason else ""
-        text = f"stdout: {_truncate(r.stdout, limit=STDOUT_LIMIT)}\nstderr: {_truncate(r.stderr, limit=STDERR_LIMIT)}\nexit code: {r.exit_code}\n{reason} "
+        stdout = r.stdout
+        if len(stdout) > STDOUT_LIMIT:
+            name = save_output(stdout)
+            stdout = _truncate(r.stdout, limit=STDOUT_LIMIT)
+            stdout += f"\nFull output saved to {name}. To see line N: sed -n 'Np' {name}"
+        text = f"stdout: {stdout}\nstderr: {_truncate(r.stderr, limit=STDERR_LIMIT)}\nexit code: {r.exit_code}\n{reason} "
         if r.exit_code != 0:
             raise RuntimeError(text)
         return text
