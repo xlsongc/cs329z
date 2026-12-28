@@ -1,11 +1,12 @@
 from __future__ import annotations
 from cs329z_hw1.types import AgentResult, ParsedResponse, ToolCall, ToolSpec, AgentConfig, LMCallable
 from cs329z_hw1.agent.registry import ToolRegistry
+from cs329z_hw1.agent.compaction import compact
 from cs329z_hw1.llm import OutputTruncated
 
 from ..tokens import count_message_tokens
 from .protocol import format_tool_result, parse_response, render_tools
-from .tools import build_cardinal_tools
+from .tools import build_cardinal_tools, _truncate
 import copy
 
 _SYSTEM_PROMPT = """You are an assistant for employees of Cardinal Energy. You can search and read the company's documents and emails with the tools below.
@@ -19,11 +20,11 @@ How to work:
 - Act, don't announce: if you need a tool, call it in this reply instead of saying you will.
 - If a tool returns an error, read the message and fix the call or try a different approach. Don't repeat the same failing call.
 - When you are done, write the final answer for the user in plain text, without any tool call. Base it on the tool results; if they don't contain the answer, say so instead of guessing.
-- For questions that need counting, sorting or statistics over many emails or documents, call run_terminal in this reply and compute the answer. Don't search for it and don't guess a number.
 - Never end a reply with a plan. Wrong: "I'll count the emails." Right: the same sentence followed by a <tool_call> in the same reply.
 
 """
 MAX_CONSECUTIVE_MALFORMED = 3
+TOOL_RESULT_LIMIT = 10000
 
 
 class AgentSession:
@@ -74,10 +75,11 @@ class AgentSession:
                     transcript=copy.deepcopy(self.transcript)
                 )
             turns += 1
-            sent = count_message_tokens(self._messages)
+            messages = compact(self._messages, self._config.context_budget)
+            sent = count_message_tokens(messages)
             tokens_used += sent
             try:
-                response = self._lm(self._messages)
+                response = self._lm(messages)
             except OutputTruncated:
                 # Handle the case where the LLM output is truncated
                 feedback = "Error: LLM output was truncated. Please try again."
@@ -126,6 +128,7 @@ class AgentSession:
             tool_call = parsed_response.tool_call
             self.transcript.append({"type": "tool_call", "name": tool_call.name, "args": tool_call.args})
             tool_result = self._registry.execute(tool_call.name, tool_call.args)
+            tool_result.content = _truncate(tool_result.content, TOOL_RESULT_LIMIT)
             if tool_result.status == "invalid_args" or tool_result.status == "unknown_tool":
                 self._messages.append({"role": "user", "content": f"Error: {tool_result.content}"})
                 self.transcript.append({"type": "tool_result", "name": tool_call.name, "status": tool_result.status, "content": tool_result.content})
