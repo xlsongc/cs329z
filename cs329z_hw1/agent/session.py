@@ -1,7 +1,7 @@
 from __future__ import annotations
 from cs329z_hw1.types import AgentResult, ParsedResponse, ToolCall, ToolSpec, AgentConfig, LMCallable
 from cs329z_hw1.agent.registry import ToolRegistry
-from cs329z_hw1.agent.compaction import compact
+from cs329z_hw1.agent.compaction import compact, fold_history
 from cs329z_hw1.llm import OutputTruncated
 
 from ..tokens import count_message_tokens
@@ -31,6 +31,7 @@ class AgentSession:
     def __init__(self, lm: LMCallable, tools: list[ToolSpec], config: AgentConfig):
         self._lm = lm
         aux_lm = config.aux_lm if config.aux_lm is not None else lm
+        self._aux_lm = aux_lm
         ws = config.workspace
         timeout = config.terminal_timeout
         if tools is None:
@@ -56,6 +57,7 @@ class AgentSession:
 
 
     def send(self, user_message: str) -> AgentResult:
+        current = len(self._messages)  # 当前用户消息在 self._messages 里的位置
         self._messages.append({"role": "user", "content": user_message})
         self.transcript.append({"type": "user", "content": user_message})
         malformed_streak = 0
@@ -75,7 +77,13 @@ class AgentSession:
                     transcript=copy.deepcopy(self.transcript)
                 )
             turns += 1
-            messages = compact(self._messages, self._config.context_budget)
+            budget = self._config.context_budget
+            messages = compact(self._messages, budget)
+            # 删完工具内容还超：把旧对话换成一条摘要，存进 self._messages，下次不用重写
+            if count_message_tokens(messages) > budget and current > 2:
+                self._messages = fold_history(self._messages, current, budget, self._aux_lm)
+                current = 2  # 现在是 system、摘要、当前用户消息
+                messages = compact(self._messages, budget)
             sent = count_message_tokens(messages)
             tokens_used += sent
             try:
