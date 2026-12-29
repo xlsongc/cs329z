@@ -24,7 +24,6 @@ How to work:
 
 """
 MAX_CONSECUTIVE_MALFORMED = 3
-TOOL_RESULT_LIMIT = 10000
 
 
 class AgentSession:
@@ -136,7 +135,7 @@ class AgentSession:
             tool_call = parsed_response.tool_call
             self.transcript.append({"type": "tool_call", "name": tool_call.name, "args": tool_call.args})
             tool_result = self._registry.execute(tool_call.name, tool_call.args)
-            tool_result.content = _truncate(tool_result.content, TOOL_RESULT_LIMIT)
+            tool_result.content = _truncate(tool_result.content, self._config.context_budget*4//4)
             if tool_result.status == "invalid_args" or tool_result.status == "unknown_tool":
                 self._messages.append({"role": "user", "content": f"Error: {tool_result.content}"})
                 self.transcript.append({"type": "tool_result", "name": tool_call.name, "status": tool_result.status, "content": tool_result.content})
