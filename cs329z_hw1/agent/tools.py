@@ -2,6 +2,7 @@ from cs329z_hw1.cardinal import CARDINAL_TOOLS, cardinal_spec
 from cs329z_hw1.types import ToolSpec, LMCallable, SearchResult
 from cs329z_hw1.data import emails_on
 from cs329z_hw1.sandbox import ALLOWED_PROGRAMS, default_workspace, run_terminal as run_sandbox
+from cs329z_hw1.agent.memory import read_memory, write_memory
 
 from ..data import email_text, load_emails, load_docs
 from ..pipelines.bm25 import build_index, search
@@ -59,7 +60,7 @@ def _format_doc_result(r: dict) -> str:
         f"{r['date']}\n"
         f"{r['snippet']}"
     )
-def build_cardinal_tools(aux_lm, workspace, timeout) -> list[ToolSpec]:
+def build_cardinal_tools(aux_lm, workspace, timeout, memory_dir) -> list[ToolSpec]:
     index = None
     def get_index():
         nonlocal index
@@ -125,7 +126,6 @@ def build_cardinal_tools(aux_lm, workspace, timeout) -> list[ToolSpec]:
         (ws / name).write_text(output, encoding="utf-8")
         return name
 
-
     def run_terminal(cmd: str) -> str:
         r = run_sandbox(cmd, workspace=workspace, timeout=timeout)
         reason = f"reason: {r.reason}" if r.reason else ""
@@ -138,6 +138,15 @@ def build_cardinal_tools(aux_lm, workspace, timeout) -> list[ToolSpec]:
         if r.exit_code != 0:
             raise RuntimeError(text)
         return text
+
+    def remember(fact: str) -> str:
+        memory_path = memory_dir/"memory.json"
+        write_memory(memory_path, fact=fact)
+        return f"Fact:{fact} has been written to memory."
+
+
+
+
 
 
 
@@ -153,6 +162,7 @@ def build_cardinal_tools(aux_lm, workspace, timeout) -> list[ToolSpec]:
     "search_docs": (search_docs, "Search the company documents (policies, announcements, handbook, specs) with BM25. Returns up to k results with title, doc_id, date, line and a short snippet. A later announcement may change an older policy, so compare the dates. Snippets are short: if the answer is not in the snippet, call read_doc with the result's doc_id and line."),
     "read_doc": (read_doc, "Read a section of one company document, starting at start_line. Use the doc_id and line from search_docs. If there is more, the output says which start_line to use next."),
     "run_terminal": (run_terminal, _RUN_TERMINAL_DESCRIPTION),
+    "remember": (remember, "Note down the important information about user, so another session started in the same directory can share the memory, if you cannot find anythin in memory, return 'ok'."),
     }
     specs = []
     for name in CARDINAL_TOOLS:

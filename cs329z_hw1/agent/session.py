@@ -33,8 +33,9 @@ class AgentSession:
         self._aux_lm = aux_lm
         ws = config.workspace
         timeout = config.terminal_timeout
+        memory_dir = config.memory_dir
         if tools is None:
-            tools = build_cardinal_tools(aux_lm, workspace=ws, timeout=timeout)
+            tools = build_cardinal_tools(aux_lm, workspace=ws, timeout=timeout, memory_dir=memory_dir)
         else:
             extra_names = []
             if config.user is not None:
@@ -42,7 +43,7 @@ class AgentSession:
             if config.memory_dir is not None:
                 extra_names.append("remember")
                 extra_names.append("recall")
-            extras = [s for s in build_cardinal_tools(aux_lm, workspace=ws, timeout=timeout) if s.name in extra_names]
+            extras = [s for s in build_cardinal_tools(aux_lm, workspace=ws, timeout=timeout, memory_dir=memory_dir) if s.name in extra_names]
             tools = tools + extras
         self._registry = ToolRegistry(tools)
         self._system_prompt = _SYSTEM_PROMPT + render_tools(self._registry.schemas())
