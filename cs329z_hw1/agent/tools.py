@@ -168,8 +168,8 @@ def build_cardinal_tools(aux_lm, workspace, timeout, memory_dir) -> list[ToolSpe
     "search_docs": (search_docs, "Search the company documents (policies, announcements, handbook, specs) with BM25. Returns up to k results with title, doc_id, date, line and a short snippet. A later announcement may change an older policy, so compare the dates. Snippets are short: if the answer is not in the snippet, call read_doc with the result's doc_id and line."),
     "read_doc": (read_doc, "Read a section of one company document, starting at start_line. Use the doc_id and line from search_docs. If there is more, the output says which start_line to use next."),
     "run_terminal": (run_terminal, _RUN_TERMINAL_DESCRIPTION),
-    "remember": (remember, "Note down the important information about user, so another session started in the same directory can share the memory, if you cannot find anythin in memory, return 'ok'."),
-    "recall": (recall, "Recall the current memory/fact about the porject and user, can be read when session started in the same directory.")
+    "remember": (remember, "Save one fact about the user so that later conversations can use it. Call it whenever the user mentions an important date, a deadline, their schedule, or something about themselves (such as their team or role), even if they don't ask you to remember it. Write the fact as one complete sentence that makes sense on its own. After the fact is saved, tell the user you have noted it down."),
+    "recall": (recall, "Recall the current memory/fact about the porject and user, can be read when session started in the same directory.if you cannot find anythin in memory, try some alternative keywords")
     }
     specs = []
     for name in CARDINAL_TOOLS:

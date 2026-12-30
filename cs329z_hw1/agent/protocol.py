@@ -11,7 +11,8 @@ CLOSE_TAG = "</tool_call>"
 
 _RULES = r"""Rules:
 - Write a JSON object with the tool's name and its arguments, and put it between the tags <tool_call> and </tool_call>. 
-- You can onlt call one tool per reply. The arguments must be valid according to the tool's JSON schema. 
+- You can only call one tool per reply. The arguments must be valid according to the tool's JSON schema. 
+- After a tool call, end your reply. Do not write another call or an answer after </tool_call>. The result comes in the next message: read it, then call another tool or write the final answer.
 - For numbers use JSON numbers, not strings. For example, use 3.14, not "3.14". 
 - For booleans, use true or false, not "true" or "false". for " in strings, use \", not ". 
 - Use new lines using \n, and use \\ for \.
@@ -39,7 +40,7 @@ def render_tools(schemas: list[dict]) -> str:
 
     example = format_tool_call("", ToolCall(name="add", args={"a": 3, "b": 4.5}))
 
-    return f"""The following tools are available. Each tool has a name, a descriiption, and a JSON schema for its arguments. 
+    return f"""The following tools are available. Each tool has a name, a description, and a JSON schema for its arguments. 
 {tools_text}
 The following is an example of how to call a tool.
 {example}
@@ -54,6 +55,10 @@ def parse_response(text: str) -> ParsedResponse:
     # return no call. Never raise.
     i = text.find(OPEN_TAG)
     if i == -1:
+        j = text.find(CLOSE_TAG)
+        if j!= -1:
+            message = 'Your reply is missing the opening tag "<tool_call>": write {"name": "<tool name>", "args": {...}} between tag <tool_call> and </tool_call>. With args as a JSON object.'
+            return _error(text=text, message=message)
         return ParsedResponse(text=text.strip(), tool_call=None, error=None)
     pos = _skip_whitespace(text, i + len(OPEN_TAG))
     decoder = json.JSONDecoder()
