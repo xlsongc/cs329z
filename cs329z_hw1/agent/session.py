@@ -35,8 +35,9 @@ class AgentSession:
         ws = config.workspace
         timeout = config.terminal_timeout
         memory_dir = config.memory_dir
+        user = config.user
         if tools is None:
-            tools = build_cardinal_tools(aux_lm, workspace=ws, timeout=timeout, memory_dir=memory_dir)
+            tools = build_cardinal_tools(aux_lm, workspace=ws, timeout=timeout, memory_dir=memory_dir, user=user)
         else:
             extra_names = []
             if config.user is not None:
@@ -44,7 +45,7 @@ class AgentSession:
             if config.memory_dir is not None:
                 extra_names.append("remember")
                 extra_names.append("recall")
-            extras = [s for s in build_cardinal_tools(aux_lm, workspace=ws, timeout=timeout, memory_dir=memory_dir) if s.name in extra_names]
+            extras = [s for s in build_cardinal_tools(aux_lm, workspace=ws, timeout=timeout, memory_dir=memory_dir, user=user) if s.name in extra_names]
             tools = tools + extras
         self._registry = ToolRegistry(tools)
         self._system_prompt = _SYSTEM_PROMPT + render_tools(self._registry.schemas())
@@ -81,6 +82,11 @@ class AgentSession:
                 )
             turns += 1
             budget = self._config.context_budget
+            if self._config.user:
+                pending_message = self._config.user.pending_message()
+                if pending_message:
+                    self._messages.append({"role": "user", "content": pending_message})
+                    self.transcript.append({"type": "user", "content": pending_message})
             messages = compact(self._messages, budget)
             # 删完工具内容还超：把旧对话换成一条摘要，存进 self._messages，下次不用重写
             if count_message_tokens(messages) > budget and current > 2:

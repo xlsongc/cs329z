@@ -60,7 +60,7 @@ def _format_doc_result(r: dict) -> str:
         f"{r['date']}\n"
         f"{r['snippet']}"
     )
-def build_cardinal_tools(aux_lm, workspace, timeout, memory_dir) -> list[ToolSpec]:
+def build_cardinal_tools(aux_lm, workspace, timeout, memory_dir, user) -> list[ToolSpec]:
     index = None
     def get_index():
         nonlocal index
@@ -158,6 +158,11 @@ def build_cardinal_tools(aux_lm, workspace, timeout, memory_dir) -> list[ToolSpe
         note = "Most relevant first. If two memories conflict, trust the one with the later Time.\n\n"
         return note + "\n".join(mem_summaries)
 
+    def ask_user(question: str) -> str:
+        answer = user.ask(question)
+        return answer
+
+
 
 
     real = {
@@ -169,7 +174,8 @@ def build_cardinal_tools(aux_lm, workspace, timeout, memory_dir) -> list[ToolSpe
     "read_doc": (read_doc, "Read a section of one company document, starting at start_line. Use the doc_id and line from search_docs. If there is more, the output says which start_line to use next."),
     "run_terminal": (run_terminal, _RUN_TERMINAL_DESCRIPTION),
     "remember": (remember, "Save one fact about the user so that later conversations can use it. Call it whenever the user mentions an important date, a deadline, their schedule, or something about themselves (such as their team or role), even if they don't ask you to remember it. Write the fact as one complete sentence that makes sense on its own. After the fact is saved, tell the user you have noted it down."),
-    "recall": (recall, "Recall the current memory/fact about the porject and user, can be read when session started in the same directory.if you cannot find anythin in memory, try some alternative keywords")
+    "recall": (recall, "Recall the current memory/fact about the porject and user, can be read when session started in the same directory.if you cannot find anythin in memory, try some alternative keywords"),
+    "ask_user": (ask_user, "Use this tool when are not sure or not clear after getting the request or information from user and after using some tools checking the information and couldnt find the info, make sure ask the relevant question that is of vital importance to the task"),
     }
     specs = []
     for name in CARDINAL_TOOLS:
