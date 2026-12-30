@@ -5,7 +5,7 @@ from cs329z_hw1.sandbox import ALLOWED_PROGRAMS, default_workspace, run_terminal
 from cs329z_hw1.agent.memory import read_memory, write_memory
 
 from ..data import email_text, load_emails, load_docs
-from ..pipelines.bm25 import build_index, search
+from ..pipelines.bm25 import BM25Index, build_index, search
 from ..pipelines.email_qa import format_email as format_full_email
 from ..pipelines.email_qa import answer_question 
 from ..pipelines.digest import daily_digest as run_digest
@@ -144,13 +144,19 @@ def build_cardinal_tools(aux_lm, workspace, timeout, memory_dir) -> list[ToolSpe
         write_memory(memory_path, fact=fact)
         return f"Fact:{fact} has been written to memory."
 
+    def recall(query: str) -> str:
+        memory_path = memory_dir/"memory.json"
+        curr_memory = read_memory(memory_path)
+        mem_text = [mem["fact"] for mem in curr_memory]
+        mem_index = build_index(mem_text)
+        hits = search(mem_index, query, k=5)
+        if not hits:
+            return "Couldn't find relevant memory."
+        mem_list = [curr_memory[pos] for pos, score in hits]
+        mem_summaries = [f"Memory {i+1}:\nTime: {memory['time']}\nFact: {memory['fact']}\n" for i, memory in enumerate(mem_list)]
 
-
-
-
-
-
-
+        note = "Most relevant first. If two memories conflict, trust the one with the later Time.\n\n"
+        return note + "\n".join(mem_summaries)
 
 
 
@@ -163,6 +169,7 @@ def build_cardinal_tools(aux_lm, workspace, timeout, memory_dir) -> list[ToolSpe
     "read_doc": (read_doc, "Read a section of one company document, starting at start_line. Use the doc_id and line from search_docs. If there is more, the output says which start_line to use next."),
     "run_terminal": (run_terminal, _RUN_TERMINAL_DESCRIPTION),
     "remember": (remember, "Note down the important information about user, so another session started in the same directory can share the memory, if you cannot find anythin in memory, return 'ok'."),
+    "recall": (recall, "Recall the current memory/fact about the porject and user, can be read when session started in the same directory.")
     }
     specs = []
     for name in CARDINAL_TOOLS:

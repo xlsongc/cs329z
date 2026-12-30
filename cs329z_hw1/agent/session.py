@@ -2,6 +2,7 @@ from __future__ import annotations
 from cs329z_hw1.types import AgentResult, ParsedResponse, ToolCall, ToolSpec, AgentConfig, LMCallable
 from cs329z_hw1.agent.registry import ToolRegistry
 from cs329z_hw1.agent.compaction import compact, fold_history
+from cs329z_hw1.agent.memory import memory_prompt
 from cs329z_hw1.llm import OutputTruncated
 
 from ..tokens import count_message_tokens
@@ -47,6 +48,8 @@ class AgentSession:
             tools = tools + extras
         self._registry = ToolRegistry(tools)
         self._system_prompt = _SYSTEM_PROMPT + render_tools(self._registry.schemas())
+        if memory_dir is not None:
+            self._system_prompt += memory_prompt(memory_dir/"memory.json")
         self._config = config
         self._messages = [{"role": "system", "content": self._system_prompt}]
         self.transcript: list[dict] = []
