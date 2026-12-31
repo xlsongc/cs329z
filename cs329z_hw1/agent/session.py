@@ -1,5 +1,5 @@
 from __future__ import annotations
-from cs329z_hw1.types import AgentResult, ParsedResponse, ToolCall, ToolSpec, AgentConfig, LMCallable
+from cs329z_hw1.types import AgentResult, ParsedResponse, ToolResult, ToolSpec, AgentConfig, LMCallable
 from cs329z_hw1.agent.registry import ToolRegistry
 from cs329z_hw1.agent.compaction import compact, fold_history
 from cs329z_hw1.agent.memory import memory_prompt
@@ -58,6 +58,20 @@ class AgentSession:
 
     def set_mode(self, mode: str):
         self._mode = mode
+
+    def _check_approval(self, toolcall) -> ToolResult | None:
+        if self._mode == "auto":
+            return None
+        if self._registry.validate(toolcall.name, toolcall.args):
+            return None
+        if self._registry._tools[toolcall.name].read_only:
+            return None
+        if not self._config.user:
+            return ToolResult(status="denied", content="ToolCall was denied, no user setup in config")
+        approval = self._config.user.approve(toolcall)
+        if approval.approved:
+            return None
+        return ToolResult(status="denied", content=f"toolcall was denied by user;\nReason: {approval.reason}, try another approach for this task but do not use another tool to do the same thing, if none found, ask user")
 
 
     def send(self, user_message: str) -> AgentResult:
@@ -143,8 +157,10 @@ class AgentSession:
                     transcript=copy.deepcopy(self.transcript)
                 )
             tool_call = parsed_response.tool_call
+            tool_result = self._check_approval(tool_call)
             self.transcript.append({"type": "tool_call", "name": tool_call.name, "args": tool_call.args})
-            tool_result = self._registry.execute(tool_call.name, tool_call.args)
+            if not tool_result:
+                tool_result = self._registry.execute(tool_call.name, tool_call.args)
             tool_result.content = _truncate(tool_result.content, self._config.context_budget*4//4)
             if tool_result.status == "invalid_args" or tool_result.status == "unknown_tool":
                 self._messages.append({"role": "user", "content": f"Error: {tool_result.content}"})
