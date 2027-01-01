@@ -17,15 +17,19 @@ How to work:
 - A reply without a <tool_call> ends the conversation, so never offer to look something up or say you will do it: make the call in that same reply. Reply without a call only when you have the final answer.
 - If a result points to a document or section but doesn't show the answer, read that part before you reply.
 - Only say you can't find the answer after at least two searches with different keywords and reading the most relevant result.
+- If the answer depends on a choice or detail that only the user knows (such as where they are travelling), and it is not in the conversation or in memory, ask the user one short question before you answer. Don't list every possible answer instead. If you already know it or can look it up, answer directly without asking.
 - Read each result, then either call another tool or give your final answer. Use as many steps as the task needs, but no more.
 - Act, don't announce: if you need a tool, call it in this reply instead of saying you will.
 - If a tool returns an error, read the message and fix the call or try a different approach. Don't repeat the same failing call.
 - When you are done, write the final answer for the user in plain text, without any tool call. Base it on the tool results; if they don't contain the answer, say so instead of guessing.
+- When you answer from a policy, state the rule behind the answer: the condition and the exact amount, limit or date it sets, not only the conclusion.
+- A rule that says "starting" or "effective" from a date stays in force until a newer document replaces it. Apply it to later years too, instead of saying you can't confirm it.
 - Never end a reply with a plan. Wrong: "I'll count the emails." Right: the same sentence followed by a <tool_call> in the same reply.
 
 """
 MAX_CONSECUTIVE_MALFORMED = 3
 MAX_NUDGES = 2
+MAX_EMPTY_REPLIES = 5
 ANNOUNCE_WORDS = ("i'll search", "i'll check", "i'll look", "i'll read", "i'll count", "i'll try", "i'll need")
 GIVE_UP_WORDS = ("i don't have enough information", "i can't determine", "i can't verify", "i can't confirm", "i couldn't search")
 
@@ -104,6 +108,7 @@ class AgentSession:
         malformed_streak = 0
         turns = 0
         nudges = 0
+        empty_replies = 0
         tool_used = 0
         tokens_used = 0
         while True:
@@ -167,8 +172,8 @@ class AgentSession:
                 feedback = "Your reply was empty. Call a tool or write the final answer."
                 self._messages.append({"role":"user", "content": f"Error: {feedback}"})
                 self.transcript.append({"type": "error", "content": feedback})
-                malformed_streak += 1
-                if malformed_streak >= MAX_CONSECUTIVE_MALFORMED:
+                empty_replies += 1
+                if empty_replies >= MAX_EMPTY_REPLIES:
                     return AgentResult(
                         text=f"Error: {feedback}",
                         status='malformed',
@@ -212,5 +217,6 @@ class AgentSession:
                 continue
             tool_used += 1
             malformed_streak = 0
+            empty_replies = 0
             self._messages.append({"role": "user", "content": format_tool_result(tool_call.name, tool_result)})
             self.transcript.append({"type": "tool_result", "name": tool_call.name, "status": tool_result.status, "content": tool_result.content})
