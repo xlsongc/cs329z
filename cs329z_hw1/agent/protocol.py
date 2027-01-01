@@ -75,6 +75,8 @@ def parse_response(text: str) -> ParsedResponse:
     if text.find(OPEN_TAG, after) != -1:
         message = "Your reply has more than one <tool_call>. Make exactly one tool call per reply."
         return _error(text=text, message=message)
+    if isinstance(obj, dict) and "args" not in obj and "arguments" in obj:
+        obj["args"] = obj["arguments"]
     if not isinstance(obj, dict) or not isinstance(obj.get("name"), str) or not isinstance(obj.get("args"), dict):
         message = 'The tool call is invalid: write {"name": "<tool name>", "args": {...}} between tag <tool_call> and </tool_call>. With args as a JSON object.'
         return _error(text=text, message=message)

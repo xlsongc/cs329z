@@ -25,6 +25,17 @@ How to work:
 
 """
 MAX_CONSECUTIVE_MALFORMED = 3
+MAX_NUDGES = 2
+ANNOUNCE_WORDS = ("i'll search", "i'll check", "i'll look", "i'll read", "i'll count", "i'll try", "i'll need")
+
+
+def announces_action(text: str) -> bool:
+    """True if the reply says it will do something, e.g. "I'll search for related terms."."""
+    text = text.lower().replace("’", "'")
+    for words in ANNOUNCE_WORDS:
+        if words in text:
+            return True
+    return False
 
 
 class AgentSession:
@@ -85,6 +96,7 @@ class AgentSession:
         self.transcript.append({"type": "user", "content": user_message})
         malformed_streak = 0
         turns = 0
+        nudges = 0
         tokens_used = 0
         while True:
             if turns >= self._config.max_turns:
@@ -154,6 +166,12 @@ class AgentSession:
                         status='malformed',
                         transcript=copy.deepcopy(self.transcript)
                     )
+                continue
+            if parsed_response.tool_call is None and nudges < MAX_NUDGES and announces_action(parsed_response.text):
+                feedback = "You said what you will do next, but you did not call a tool. Call the tool now, in this reply."
+                self._messages.append({"role": "user", "content": feedback})
+                self.transcript.append({"type": "error", "content": feedback})
+                nudges += 1
                 continue
             if parsed_response.tool_call is None:
                 return AgentResult(
