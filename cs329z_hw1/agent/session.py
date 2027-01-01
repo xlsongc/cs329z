@@ -87,7 +87,7 @@ class AgentSession:
         approval = self._config.user.approve(toolcall)
         if approval.approved:
             return None
-        return ToolResult(status="denied", content=f"toolcall was denied by user;\nReason: {approval.reason}, try another approach for this task but do not use another tool to do the same thing, if none found, ask user")
+        return ToolResult(status="denied", content=f"toolcall was denied by user;\nReason: {approval.reason}.\n Read the user's reason. If they object only to how you did it, do the same task in a way they allow. If they object to the action itself (such as deleting or reading something), do not do it with any other tool. If no reason found, ask user")
 
 
     def send(self, user_message: str) -> AgentResult:
