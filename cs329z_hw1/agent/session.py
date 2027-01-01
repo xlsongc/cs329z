@@ -27,6 +27,7 @@ How to work:
 MAX_CONSECUTIVE_MALFORMED = 3
 MAX_NUDGES = 2
 ANNOUNCE_WORDS = ("i'll search", "i'll check", "i'll look", "i'll read", "i'll count", "i'll try", "i'll need")
+GIVE_UP_WORDS = ("i don't have enough information", "i can't determine", "i can't verify", "i can't confirm", "i couldn't search")
 
 
 def announces_action(text: str) -> bool:
@@ -36,7 +37,13 @@ def announces_action(text: str) -> bool:
         if words in text:
             return True
     return False
-
+def give_up_action(text: str) -> bool:
+    """True if the reply says it will give up something, e.g. "i don't have enough information."."""
+    text = text.lower().replace("’", "'")
+    for words in GIVE_UP_WORDS:
+        if words in text:
+            return True
+    return False
 
 class AgentSession:
     def __init__(self, lm: LMCallable, tools: list[ToolSpec], config: AgentConfig):
@@ -97,6 +104,7 @@ class AgentSession:
         malformed_streak = 0
         turns = 0
         nudges = 0
+        tool_used = 0
         tokens_used = 0
         while True:
             if turns >= self._config.max_turns:
@@ -173,6 +181,12 @@ class AgentSession:
                 self.transcript.append({"type": "error", "content": feedback})
                 nudges += 1
                 continue
+            if parsed_response.tool_call is None and nudges < MAX_NUDGES and give_up_action(parsed_response.text) and tool_used == 0:
+                feedback = "You said you don't have enough information, but you did not call a tool. Call the tool now to check available docs/emails/memory files, in this reply."
+                self._messages.append({"role": "user", "content": feedback})
+                self.transcript.append({"type": "error", "content": feedback})
+                nudges += 1
+                continue
             if parsed_response.tool_call is None:
                 return AgentResult(
                     text=parsed_response.text,
@@ -196,6 +210,7 @@ class AgentSession:
                         transcript=copy.deepcopy(self.transcript)
                     )
                 continue
+            tool_used += 1
             malformed_streak = 0
             self._messages.append({"role": "user", "content": format_tool_result(tool_call.name, tool_result)})
             self.transcript.append({"type": "tool_result", "name": tool_call.name, "status": tool_result.status, "content": tool_result.content})
