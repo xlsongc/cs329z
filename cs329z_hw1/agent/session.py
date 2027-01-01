@@ -9,7 +9,7 @@ from ..tokens import count_message_tokens
 from .protocol import format_tool_result, parse_response, render_tools
 from .tools import build_cardinal_tools, _truncate
 import copy
-
+import re
 _SYSTEM_PROMPT = """You are an assistant for employees of Cardinal Energy. You can search and read the company's documents and emails with the tools below.
 
 How to work:
@@ -60,10 +60,15 @@ class AgentSession:
         self._mode = mode
 
     def _check_approval(self, toolcall) -> ToolResult | None:
-        if self._mode == "auto":
-            return None
         if self._registry.validate(toolcall.name, toolcall.args):
             return None
+        if toolcall.name == "run_terminal":
+            for rule in self._config.deny_rules:
+                if re.search(rule, toolcall.args["cmd"]):
+                    return ToolResult(status="denied", content=f"toolcall was denied configuration rules, this cmd is not allowed to run, try another approach for this task but do not use another tool to do the same thing, if none found, ask user")
+        if self._mode == "auto":
+            return None
+
         if self._registry._tools[toolcall.name].read_only:
             return None
         if not self._config.user:
