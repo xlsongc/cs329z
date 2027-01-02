@@ -47,7 +47,16 @@ The following is an example of how to call a tool.
 In order to call a tool, Follow these rules:
 {_RULES}
 """
-
+def looks_like_call(text: str) -> bool:
+    """True if the reply has a JSON object with "name" and "args", e.g. a tool call without tags."""
+    k = text.find("{")
+    if k == -1:
+        return False
+    try:
+        obj, end = json.JSONDecoder().raw_decode(text, k)
+    except (json.JSONDecodeError, RecursionError):
+        return False
+    return isinstance(obj, dict) and "name" in obj and "args" in obj
 
 def parse_response(text: str) -> ParsedResponse:
     # Returnsthereply’stext (the reply with the call removed and surrounding whitespace stripped) and its tool_call

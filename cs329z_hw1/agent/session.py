@@ -6,7 +6,7 @@ from cs329z_hw1.agent.memory import memory_prompt
 from cs329z_hw1.llm import OutputTruncated
 
 from ..tokens import count_message_tokens
-from .protocol import format_tool_result, parse_response, render_tools
+from .protocol import format_tool_result, parse_response, render_tools, looks_like_call
 from .tools import build_cardinal_tools, _truncate
 import copy
 import re
@@ -180,6 +180,12 @@ class AgentSession:
                         status='malformed',
                         transcript=copy.deepcopy(self.transcript)
                     )
+                continue
+            if parsed_response.tool_call is None and looks_like_call(parsed_response.text) and nudges < MAX_NUDGES:
+                feedback = 'Your reply looks like a tool call, but it has no <tool_call> and </tool_call> tags, so nothing was run. If you meant to run it, send it again with the tags. If not, send your answer again as it is.'
+                self._messages.append({"role": "user", "content": feedback})
+                self.transcript.append({"type": "error", "content": feedback})
+                nudges += 1
                 continue
             if parsed_response.tool_call is None and nudges < MAX_NUDGES and announces_action(parsed_response.text):
                 feedback = "You said what you will do next, but you did not call a tool. Call the tool now, in this reply."
