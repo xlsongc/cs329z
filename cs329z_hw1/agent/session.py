@@ -31,7 +31,7 @@ How to work:
 MAX_CONSECUTIVE_MALFORMED = 3
 MAX_NUDGES = 2
 MAX_EMPTY_REPLIES = 5
-ANNOUNCE_WORDS = ("i'll search", "i'll check", "i'll look", "i'll read", "i'll count", "i'll try", "i'll need")
+ANNOUNCE_WORDS = ("i'll search", "i'll check", "i'll look", "i'll read", "i'll count", "i'll try", "i'll need", "i'm checking", "i'm searching", "i'm looking", "i'm reading")
 GIVE_UP_WORDS = ("i don't have enough information", "i can't determine", "i can't verify", "i can't confirm", "i couldn't search")
 
 
