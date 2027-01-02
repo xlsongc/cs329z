@@ -49,7 +49,8 @@ def _truncate(s: str, limit: int) -> str:
     if len(s) <= limit:
         return s
     half = limit//2
-    hint = f"\n<truncated: {s.count('\n')} lines, {len(s)} chars in total; only the first and last {half} chars are shown. To see other lines, use sed -n or print only the result.>\n"
+    count_n = s.count('\n')
+    hint = f"\n<truncated: {count_n} lines, {len(s)} chars in total; only the first and last {half} chars are shown. To see other lines, use sed -n or print only the result.>\n"
     return s[:half] + hint + s[-half:]
 
 def _format_doc_result(r: dict) -> str:
