@@ -1,11 +1,11 @@
 from cs329z_hw1.cardinal import CARDINAL_TOOLS, cardinal_spec
-from cs329z_hw1.types import ToolSpec, LMCallable, SearchResult
+from cs329z_hw1.types import ToolSpec
 from cs329z_hw1.data import emails_on
 from cs329z_hw1.sandbox import ALLOWED_PROGRAMS, default_workspace, run_terminal as run_sandbox
 from cs329z_hw1.agent.memory import read_memory, write_memory
 
 from ..data import email_text, load_emails, load_docs
-from ..pipelines.bm25 import BM25Index, build_index, search
+from ..pipelines.bm25 import build_index, search
 from ..pipelines.email_qa import format_email as format_full_email
 from ..pipelines.email_qa import answer_question 
 from ..pipelines.digest import daily_digest as run_digest

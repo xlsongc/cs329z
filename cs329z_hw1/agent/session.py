@@ -1,5 +1,5 @@
 from __future__ import annotations
-from cs329z_hw1.types import AgentResult, ParsedResponse, ToolResult, ToolSpec, AgentConfig, LMCallable
+from cs329z_hw1.types import AgentResult, ToolResult, ToolSpec, AgentConfig, LMCallable
 from cs329z_hw1.agent.registry import ToolRegistry
 from cs329z_hw1.agent.compaction import compact, fold_history
 from cs329z_hw1.agent.memory import memory_prompt
@@ -88,7 +88,7 @@ class AgentSession:
         if toolcall.name == "run_terminal":
             for rule in self._config.deny_rules:
                 if re.search(rule, toolcall.args["cmd"]):
-                    return ToolResult(status="denied", content=f"toolcall was denied configuration rules, this cmd is not allowed to run, try another approach for this task but do not use another tool to do the same thing, if none found, ask user")
+                    return ToolResult(status="denied", content="toolcall was denied configuration rules, this cmd is not allowed to run, try another approach for this task but do not use another tool to do the same thing, if none found, ask user")
         if self._mode == "auto":
             return None
 
